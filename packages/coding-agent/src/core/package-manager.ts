@@ -1,6 +1,16 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import ignore from "ignore";
@@ -1527,11 +1537,19 @@ export class DefaultPackageManager implements PackageManager {
 		if (gitRoot) {
 			this.ensureGitIgnore(gitRoot);
 		}
-		mkdirSync(dirname(targetDir), { recursive: true });
+		const parentDir = dirname(targetDir);
+		mkdirSync(parentDir, { recursive: true });
 
-		await this.runCommand("git", ["clone", source.repo, targetDir]);
-		if (source.ref) {
-			await this.runCommand("git", ["checkout", source.ref], { cwd: targetDir });
+		// Publish only after clone and checkout succeed. A failed clone can leave a worktree behind.
+		const stagingDir = mkdtempSync(join(parentDir, ".pi-clone-"));
+		try {
+			await this.runCommand("git", ["clone", source.repo, stagingDir]);
+			if (source.ref) {
+				await this.runCommand("git", ["checkout", source.ref], { cwd: stagingDir });
+			}
+			renameSync(stagingDir, targetDir);
+		} finally {
+			rmSync(stagingDir, { recursive: true, force: true });
 		}
 		const packageJsonPath = join(targetDir, "package.json");
 		if (existsSync(packageJsonPath)) {
