@@ -344,6 +344,8 @@ Bundle and share extensions, skills, prompts, and themes via npm or git. Find pa
 
 > **Security:** Pi packages run with full system access. Extensions execute arbitrary code, and skills can instruct the model to perform any action including running executables. Review source code before installing third-party packages.
 
+Git packages use the Git executable on your `PATH`. Before installing or updating them, use Git 2.56.1 or newer, a patched maintenance release, or an OS package that backports the [November 2026 Git security fixes](https://github.blog/open-source/git/git-security-vulnerabilities-announced-7/). Use repositories and Git servers you trust.
+
 ```bash
 pi install npm:@foo/pi-tools
 pi install npm:@foo/pi-tools@1.2.3      # pinned version

@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -62,6 +62,28 @@ describe("DefaultPackageManager", () => {
 		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
 		rmSync(tempDir, { recursive: true, force: true });
+	});
+
+	it("removes a failed Git clone and retries the package install", async () => {
+		const url = "git:github.com/user/package";
+		const packageParent = join(agentDir, "git", "github.com", "user");
+		const target = join(packageParent, "package");
+		const run = vi.spyOn(packageManager as any, "runCommand");
+		run.mockImplementationOnce(async (_command, args) => {
+			writeFileSync(join((args as string[])[2], "partial.txt"), "partial clone");
+			throw new Error("clone failed");
+		});
+
+		await expect(packageManager.install(url)).rejects.toThrow("clone failed");
+		expect(readdirSync(packageParent)).toEqual([]);
+		expect(existsSync(target)).toBe(false);
+
+		run.mockImplementationOnce(async (_command, args) => {
+			writeFileSync(join((args as string[])[2], "complete.txt"), "completed clone");
+		});
+		await packageManager.install(url);
+		expect(readdirSync(packageParent)).toEqual(["package"]);
+		expect(existsSync(join(target, "complete.txt"))).toBe(true);
 	});
 
 	describe("resolve", () => {
